@@ -9,3 +9,5 @@ data/
 # generated runs, summaries, and probe figures
 runs*/
 investigate/*.png
+
+.vim-bookmarks

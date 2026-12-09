@@ -1,3 +1,0 @@
-let l:bm_file_version = 1
-let l:bm_sessions = {'default': {'/home/dhxmo/Code/dhruvaem/VAE/models/vae.py': [{'sign_idx': 9503, 'line_nr': 171, 'content': '        }'},],}}
-let l:bm_current_session = 'default'
