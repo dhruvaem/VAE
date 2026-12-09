@@ -12,7 +12,9 @@ from train import DEV, load_data
 torch.manual_seed(0)
 LOG2PI = math.log(2 * math.pi)
 RUN = Path(
-    sys.argv[1] if len(sys.argv) > 1 else "investigate/runs_mlp/mnist_vanilla_latent_2"
+    sys.argv[1]
+    if len(sys.argv) > 1
+    else "runs/vanilla/mnist_vanilla_latent_2"
 )
 
 
@@ -116,7 +118,8 @@ def main():
         ax[1].axis("off")
         ax[1].imshow(strip[0].cpu(), cmap="gray", vmin=0, vmax=1)
         ax[1].set_title("decodes: worst decile (top) vs best decile (bottom)")
-        fig.savefig("investigate/prior_holes.png", dpi=120, bbox_inches="tight")
+    Path("investigate").mkdir(exist_ok=True)
+    fig.savefig("investigate/prior_holes.png", dpi=120, bbox_inches="tight")
     print("\nwrote investigate/prior_holes.png")
 
 

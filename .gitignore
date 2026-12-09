@@ -7,5 +7,5 @@ __pycache__/
 data/
 
 # generated runs, summaries, and probe figures
-investigate/runs_mlp/
+runs*/
 investigate/*.png

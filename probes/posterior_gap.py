@@ -6,6 +6,7 @@ coordinate, so the true posterior has 4 modes at the sign flips of z0.
 """
 
 import math
+from pathlib import Path
 
 import matplotlib
 from torch._C import _load_for_lite_interpreter_from_buffer
@@ -110,6 +111,7 @@ def main():
     )
     ax.legend(fontsize=8)
     ax.grid(alpha=0.2)
+    Path("investigate").mkdir(exist_ok=True)
     fig.savefig("./investigate/posterior_gap.png", dpi=140, bbox_inches="tight")
     print("wrote investigate/posterior_gap.png")
 

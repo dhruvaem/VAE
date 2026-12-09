@@ -16,7 +16,9 @@ from train import DEV, load_data
 
 torch.manual_seed(0)
 RUN = Path(
-    sys.argv[1] if len(sys.argv) > 1 else "investigate/runs_mlp/mnist_vanilla_baseline"
+    sys.argv[1]
+    if len(sys.argv) > 1
+    else "runs/vanilla/mnist_vanilla_baseline"
 )
 
 
@@ -33,18 +35,11 @@ def fit_to(x, shape):
 
 @torch.no_grad()
 def scores(model, X, samples=4, bs=256):
-    """Per-example ELBO = -mean_s recon - KL; higher = the model likes it more."""
+    """Per-example ELBO = -mean_s (recon + KL); higher = the model likes it more."""
     out = []
     for i in range(0, len(X), bs):
         xb = X[i : i + bs].to(DEV)
-        mu, lv = model.encode(xb)
-        rec = torch.stack(
-            [
-                model.reconstruction_loss(xb, model.reparameterize(mu, lv))
-                for _ in range(samples)
-            ]
-        ).mean(0)
-        out.append(-rec - model.kl_divergence(mu, lv).sum(-1))
+        out.append(model.elbo_per_datapoint(xb, num_samples=samples))
     return torch.cat(out)
 
 
@@ -129,6 +124,7 @@ def main():
     ax[1].set_title(
         f"black ({rows['black'][0].mean():.0f}), 1 pixel ({rows['1 pixel'][0].mean():.0f}), then the 6 digits they outrank"
     )
+    Path("investigate").mkdir(exist_ok=True)
     fig.savefig("investigate/ood_probe.png", dpi=120, bbox_inches="tight")
     print("\nwrote investigate/ood_probe.png")
 

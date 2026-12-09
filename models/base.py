@@ -77,6 +77,18 @@ class BaseVAE(nn.Module, ABC):
             "kl_per_dim": kld.mean(0).detach(),
         }
 
+    def elbo_per_datapoint(self, x: Tensor, num_samples: int = 1) -> Tensor:
+        """-(log p(x)) lower bound per datapoint: (B,), higher is better."""
+        total = 0.0
+        for _ in range(num_samples):
+            mu, logvar = self.encode(x)
+            total = (
+                total
+                + self.reconstruction_loss(x, self.reparameterize(mu, logvar))
+                + self.kl_divergence(mu, logvar).sum(-1)
+            )
+        return -(total / num_samples)
+
     def sample(self, num_samples: int) -> Tensor:
         """Ancestral draws: z ~ p(z), rendered through decode_image."""
         mean, var = self.prior_params()

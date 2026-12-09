@@ -1,0 +1,26 @@
+# Ladder VAE: paper protocol (MNIST, 2000 epochs, N_t=200).
+group: LVAE
+model: lvae
+datasets:
+  mnist:
+    base:
+      latent_sizes: [64, 32, 16, 8, 4]
+      hidden_sizes: [512, 256, 128, 64, 32]
+      likelihood: bernoulli
+      batchnorm: true
+      warmup_epochs: 200
+      epochs: 2000
+      bs: 256
+      lr: 0.001
+      seed: 0
+      binarize: true
+      eval_every: 10
+      val_samples: 1
+      iw_samples: 100
+    variants:
+      lvae_bn_wu: {}
+      # Paper Figure 3 depth sweep: 1..4 rungs (the un-suffixed run is 5).
+      lvae_L1: {layers: 1}
+      lvae_L2: {layers: 2}
+      lvae_L3: {layers: 3}
+      lvae_L4: {layers: 4}

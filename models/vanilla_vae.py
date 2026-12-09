@@ -1,10 +1,4 @@
-"""Convolutional VanillaVAE (PyTorch-VAE) adapted to 28x28 / 28x20 inputs.
-
-The original net assumes 64x64; here 4 stride-2 blocks bottom out at 2x2 from
-32x32, so non-32 inputs are zero-padded to 32x32 on the way in and the decoder
-output is cropped back to the original image shape. Loss and figures therefore
-still work in the dataset's own resolution.
-"""
+"""Convolutional VanillaVAE (PyTorch-VAE) adapted to 28x28 / 28x20 inputs."""
 
 import math
 

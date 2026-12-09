@@ -1,5 +1,9 @@
+import json
 import math
 
+import matplotlib
+
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
@@ -295,4 +299,176 @@ def plot_prior_posterior(model, X, out, n=2000):
     )
     fig.tight_layout()
     fig.savefig(out / "prior_posterior.png", dpi=130)
+    plt.close(fig)
+
+
+# --- HIERARCHICAL / LADDER METRICS
+
+
+@torch.no_grad()
+def iwae_log_likelihood(model, X, samples=100, batch_size=128):
+    """Test log-likelihood lower bound (Eq. 12), mean over datapoints in nats."""
+    model.eval()
+    total = 0.0
+    for (xb,) in _batches(X, batch_size):
+        total += model.iwae_bound(xb.to(DEV), samples).sum().item()
+    return total / len(X)
+
+
+@torch.no_grad()
+def ladder_metrics(model, X, iw_samples=100, batch_size=256):
+    """Metrics comparable across the paper's VAE/LVAE runs."""
+    model.eval()
+    unit_sums = [None] * model.L
+    n = 0
+    for (xb,) in _batches(X, batch_size):
+        for i, kl in enumerate(model.kl_per_unit(xb.to(DEV))):
+            s = kl.sum(0).cpu()
+            unit_sums[i] = s if unit_sums[i] is None else unit_sums[i] + s
+        n += len(xb)
+    unit_means = [s / n for s in unit_sums]
+    elbo = evaluate_elbo(model, X, samples=1)
+    quality = reconstruction_quality(model, X)
+    return {
+        "recon": elbo["recon"],
+        "kl": elbo["kl"],
+        "val_elbo": elbo["elbo"],
+        "iw_ll": iwae_log_likelihood(model, X, samples=iw_samples),
+        "kl_per_layer": [float(s.sum()) for s in unit_means],
+        "kl_per_unit": [s.tolist() for s in unit_means],
+        # Paper Table 2: active if KL(q_{i,k} || p_{i,k}) > 0.01 nats.
+        "active_per_layer": [int((s > 0.01).sum()) for s in unit_means],
+        "active_dims": int(sum((s > 0.01).sum() for s in unit_means)),
+        "mse": quality["mse"],
+        "psnr": quality["psnr"],
+        "r2": quality["r2"],
+        "n_eval": len(X),
+    }
+
+
+@torch.no_grad()
+def plot_layer_pca(model, X, Y=None, out=None, n=2000):
+    """PCA of one posterior draw per layer, colored by class (paper Fig. 7)."""
+    model.eval()
+    zs = model.posterior_layers(X[:n].to(DEV))
+    labels = None if Y is None else Y[:n].cpu().numpy()
+    fig, axs = plt.subplots(1, len(zs), figsize=(3.1 * len(zs), 3.1), squeeze=False)
+    for i, (ax, z) in enumerate(zip(axs[0], zs)):
+        z = z.detach().cpu().float()
+        zc = z - z.mean(0)
+        vecs = torch.linalg.svd(zc, full_matrices=False).Vh[:2]
+        s = (zc @ vecs.T).numpy()
+        if labels is None:
+            ax.scatter(s[:, 0], s[:, 1], s=4)
+        else:
+            ax.scatter(s[:, 0], s[:, 1], c=labels, cmap="tab10", s=4)
+        ax.set_title(f"layer {i + 1}")
+        ax.set_xticks([])
+        ax.set_yticks([])
+    fig.tight_layout()
+    fig.savefig(out / "pca_layers.png", dpi=130)
+    plt.close(fig)
+
+
+def plot_ll_compare(rows, out):
+    """Grouped bars of the two reported bounds; lower is better (nats)."""
+    rs = [r for r in rows if isinstance(r.get("iw_ll"), (int, float))]
+    if not rs:
+        return
+    fig, ax = plt.subplots(figsize=(max(7, 0.9 * len(rs)), 4))
+    x = np.arange(len(rs))
+    ax.bar(x - 0.2, [-float(r["val_elbo"]) for r in rs], 0.4, label="-ELBO")
+    ax.bar(x + 0.2, [-float(r["iw_ll"]) for r in rs], 0.4, label="-IW LL")
+    ax.set_xticks(x)
+    ax.set_xticklabels([r["name"] for r in rs], rotation=60, ha="right", fontsize=7)
+    ax.set_ylabel("negative log-likelihood (nats)")
+    ax.set_title("test log-likelihood; lower is better")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(out / "compare_ll.png", dpi=120)
+    plt.close(fig)
+
+
+def plot_layer_kl(rows, out):
+    """Mean KL per layer for each hierarchical run (paper Fig. 6a analogue)."""
+    rs, kls = [], []
+    for r in rows:
+        k = r.get("kl_per_layer")
+        if k is None:
+            continue
+        rs.append(r)
+        kls.append(json.loads(k) if isinstance(k, str) else k)
+    if not rs:
+        return
+    x = np.arange(len(kls[0]))
+    width = 0.8 / len(rs)
+    fig, ax = plt.subplots(figsize=(max(7, 0.9 * len(rs)), 4))
+    for j, (r, k) in enumerate(zip(rs, kls)):
+        ax.bar(x + (j - (len(rs) - 1) / 2) * width, k, width, label=r["name"])
+    ax.set_xticks(x)
+    ax.set_xticklabels([f"z{i + 1}" for i in x])
+    ax.set_ylabel("mean KL (nats)")
+    ax.set_title("layerwise KL")
+    ax.legend(fontsize=7)
+    fig.tight_layout()
+    fig.savefig(out / "compare_layers.png", dpi=120)
+    plt.close(fig)
+
+
+def plot_depth(rows, out):
+    """Paper Fig. 3: log-likelihood vs number of latent layers.
+
+    Reads the last epoch of each run's history for train/test L1 and uses the
+    stored IW bound. Skipped until the sweep has at least two depths.
+    """
+    colors = {
+        "VAE": "tab:red",
+        "VAE+BN": "tab:green",
+        "VAE+BN+WU": "tab:purple",
+        "LVAE+BN+WU": "tab:orange",
+    }
+    points = {}
+    for r in rows:
+        sizes = r.get("latent_sizes")
+        hist_path = out / r["name"] / "history.json"
+        if sizes is None or not hist_path.exists():
+            continue
+        last = json.loads(hist_path.read_text())[-1]
+        if r["model"] == "lvae":
+            line = "LVAE+BN+WU"
+        elif not r.get("batchnorm"):
+            line = "VAE"
+        elif r.get("warmup_epochs"):
+            line = "VAE+BN+WU"
+        else:
+            line = "VAE+BN"
+        depth = len(json.loads(sizes) if isinstance(sizes, str) else sizes)
+        points.setdefault(line, {})[depth] = {
+            "train L1": -(last["recon"] + last["kl"]),
+            "test L1": last["val_elbo"],
+            "IW": r.get("iw_ll"),
+        }
+    depths = {d for per in points.values() for d in per}
+    if len(depths) < 2:
+        return
+
+    fig, axs = plt.subplots(1, 3, figsize=(13, 4))
+    iw = next(
+        (r.get("iw_samples", 100) for r in rows if r.get("iw_ll") is not None), 100
+    )
+    for line, per in points.items():
+        xs = sorted(per)
+        for ax, key in zip(axs, ("train L1", "test L1", "IW")):
+            ax.plot(
+                xs, [per[d][key] for d in xs], "o-", label=line, color=colors.get(line)
+            )
+    for ax, title in zip(axs, ("a) train L1", "b) test L1", f"c) test IW ({iw})")):
+        ax.set_title(title)
+        ax.set_xlabel("number of latent layers")
+        ax.set_ylabel("log-likelihood (nats)")
+        ax.set_xticks(sorted(depths))
+        ax.grid(alpha=0.3)
+        ax.legend(fontsize=7)
+    fig.tight_layout()
+    fig.savefig(out / "figure3.png", dpi=130)
     plt.close(fig)

@@ -1,0 +1,57 @@
+# Conv VanillaVAE sweeps (the pre-existing grid, ported from train.EXPERIMENTS).
+group: vanilla
+model: vanilla
+datasets:
+  mnist:
+    base:
+      latent_dim: 50
+      beta: 1.0
+      prior: standard
+      likelihood: bernoulli
+      seed: 0
+      epochs: 50
+      bs: 128
+      lr: 0.001
+      enc_dims: [32, 64, 128, 256]
+      dec_dims: [32, 64, 128, 256]
+    variants:
+      baseline: {}
+      baseline_s1: {seed: 1}
+      baseline_s2: {seed: 2}
+      latent_2: {latent_dim: 2}
+      latent_10: {latent_dim: 10}
+      latent_30: {latent_dim: 30}
+      latent_30_s1: {latent_dim: 30, seed: 1}
+      latent_30_s2: {latent_dim: 30, seed: 2}
+      enc_large: {enc_dims: [64, 128, 256, 512]}
+      enc_large_s1: {enc_dims: [64, 128, 256, 512], seed: 1}
+      enc_large_s2: {enc_dims: [64, 128, 256, 512], seed: 2}
+      beta_0.5: {beta: 0.5}
+      likelihood_gaussian: {likelihood: gaussian}
+  freyface:
+    base:
+      latent_dim: 6
+      beta: 1.0
+      prior: standard
+      likelihood: gaussian
+      seed: 0
+      epochs: 500
+      bs: 128
+      lr: 0.001
+      enc_dims: [32, 64, 128, 256]
+      dec_dims: [32, 64, 128, 256]
+    variants:
+      baseline: {}
+      baseline_s1: {seed: 1}
+      baseline_s2: {seed: 2}
+      latent_2: {latent_dim: 2}
+      latent_4: {latent_dim: 4}
+      latent_8: {latent_dim: 8}
+      latent_10: {latent_dim: 10}
+      dec_large: {dec_dims: [64, 128, 256, 512]}
+      dec_large_s1: {dec_dims: [64, 128, 256, 512], seed: 1}
+      dec_large_s2: {dec_dims: [64, 128, 256, 512], seed: 2}
+      beta_0.5: {beta: 0.5}
+      likelihood_bernoulli: {likelihood: bernoulli}
+      likelihood_bernoulli_s1: {likelihood: bernoulli, seed: 1}
+      likelihood_bernoulli_s2: {likelihood: bernoulli, seed: 2}

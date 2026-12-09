@@ -1,0 +1,36 @@
+# Hierarchical MLP VAE baselines: paper protocol (MNIST, 2000 epochs, N_t=200).
+# `vae` is the paper's vanilla VAE; `_bn` / `_wu` toggle batch norm / warm-up.
+group: LVAE
+model: vae
+datasets:
+  mnist:
+    base:
+      latent_sizes: [64, 32, 16, 8, 4]
+      hidden_sizes: [512, 256, 128, 64, 32]
+      likelihood: bernoulli
+      epochs: 2000
+      bs: 256
+      lr: 0.001
+      seed: 0
+      binarize: true
+      eval_every: 10
+      val_samples: 1
+      iw_samples: 100
+    variants:
+      vae: {batchnorm: false}
+      vae_bn: {batchnorm: true}
+      # Paper Table 1 also fine-tunes this run: add `finetune_epochs: 2000`
+      vae_bn_wu: {batchnorm: true, warmup_epochs: 200}
+      # Paper Figure 3 depth sweep: 1..4 rungs (the un-suffixed runs are 5).
+      vae_L1: {batchnorm: false, layers: 1}
+      vae_L2: {batchnorm: false, layers: 2}
+      vae_L3: {batchnorm: false, layers: 3}
+      vae_L4: {batchnorm: false, layers: 4}
+      vae_bn_L1: {batchnorm: true, layers: 1}
+      vae_bn_L2: {batchnorm: true, layers: 2}
+      vae_bn_L3: {batchnorm: true, layers: 3}
+      vae_bn_L4: {batchnorm: true, layers: 4}
+      vae_bn_wu_L1: {batchnorm: true, warmup_epochs: 200, layers: 1}
+      vae_bn_wu_L2: {batchnorm: true, warmup_epochs: 200, layers: 2}
+      vae_bn_wu_L3: {batchnorm: true, warmup_epochs: 200, layers: 3}
+      vae_bn_wu_L4: {batchnorm: true, warmup_epochs: 200, layers: 4}
